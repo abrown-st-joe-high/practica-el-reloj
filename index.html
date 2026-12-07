@@ -28,12 +28,13 @@ fieldset label{margin:4px 0}@media(max-width:480px){.set{grid-template-columns:1
 </div>
 <details class="card" open><summary><b>Settings</b></summary><div class="set" id="set" style="margin-top:10px">
 <label style="grid-column:1/-1"><input type="checkbox" id="all"> <b>Practice all</b> — mixes every option at random (clocks, styles, menos, cuarto/media, fill-in, multiple choice/typing)</label>
-<label>Clock<select id="disp"><option value="both">Analog + digital</option><option value="analog">Analog</option><option value="digital">Digital</option></select></label>
+<label>Level<select id="level"><option value="basic">Basic</option><option value="intermediate">Intermediate (adds menos)</option><option value="advanced">Advanced (all choices)</option><option value="custom">Custom</option></select></label>
+<label>Clock<select id="disp"><option value="both">Analog + digital</option><option value="analog" selected>Analog</option><option value="digital">Digital</option></select></label>
 <label>Answer<select id="ans"><option value="mc">Multiple choice</option><option value="type">Typing</option></select></label>
 <label>Format<select id="fmt"><option value="full">Full sentence</option><option value="blank">Fill the blank (Es la una y ___)</option></select></label>
 <label>Minutes<select id="mins"><option value="quarter">:00 :15 :30 :45</option><option value="hour">On the hour only</option><option value="five">Every 5 minutes</option><option value="any" selected>Any minute</option></select></label>
-<label>After :30<select id="menos"><option value="both">Either way</option><option value="up">Count up (cinco y cuarenta)</option><option value="down">Menos (seis menos veinte)</option></select></label>
-<label><input type="checkbox" id="one"> Only “Es la una…” (1:xx)</label>
+<label>After :30<select id="menos"><option value="both">Either way</option><option value="up" selected>Count up (cinco y cuarenta)</option><option value="down">Menos (seis menos veinte)</option></select></label>
+<label>Es la una (1:xx)<select id="one"><option value="no">Exclude</option><option value="yes">Include</option><option value="only">Only</option></select></label>
 <fieldset><legend>Style (typing accepts any checked)</legend>
 <label><input type="checkbox" id="sc"> Colloquial — son las cinco veinte</label>
 <label><input type="checkbox" id="sp" checked> Prescriptive — son las cinco y veinte</label>
@@ -66,9 +67,9 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a
 const range=(a,b,s=1)=>{const r=[];for(let i=a;i<=b;i+=s)r.push(i);return r};
 let q,sc={n:0,t:0,s:0};
 function opts(){
- let o={st:{c:$('sc').checked,p:$('sp').checked,w:$('sw').checked},words:$('ww').checked,nums:$('wn').checked,menos:$('menos').value,one:$('one').checked,
+ let o={st:{c:$('sc').checked,p:$('sp').checked,w:$('sw').checked},words:$('ww').checked,nums:$('wn').checked,menos:$('menos').value,one:$('one').value,
   pool:{quarter:[0,15,30,45],hour:[0],five:range(0,55,5),any:range(0,59)}[$('mins').value],disp:$('disp').value,ans:$('ans').value,blank:$('fmt').value=='blank'};
- if($('all').checked)o={st:{c:1,p:1,w:1},words:1,nums:1,menos:'both',one:Math.random()<.15,pool:Math.random()<.5?range(0,59):[0,15,30,45,5,10,20,25,35,40,50,55],disp:'both',ans:rnd(['mc','type']),blank:Math.random()<.2};
+ if($('all').checked)o={st:{c:1,p:1,w:1},words:1,nums:1,menos:'both',one:Math.random()<.15?'only':'yes',pool:Math.random()<.5?range(0,59):[0,15,30,45,5,10,20,25,35,40,50,55],disp:'both',ans:rnd(['mc','type']),blank:Math.random()<.2};
  if(!(o.st.c||o.st.p||o.st.w))o.st.p=1;if(!(o.words||o.nums))o.nums=1;
  return o}
 function clock(h,m){let s='<svg viewBox="-110 -110 220 220" width="220" height="220"><circle r="104" fill="var(--card)" stroke="var(--fg)" stroke-width="4"/>';
@@ -77,7 +78,7 @@ function clock(h,m){let s='<svg viewBox="-110 -110 220 220" width="220" height="
  const hand=(deg,l,w,c)=>{const a=deg*Math.PI/180;return `<line x2="${Math.sin(a)*l}" y2="${-Math.cos(a)*l}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`};
  return s+hand(h%12*30+m/2,50,6,'var(--fg)')+hand(m*6,78,3.5,'var(--ac)')+'<circle r="5" fill="var(--ac)"/></svg>'}
 function next(){const o=opts();let pool=o.pool;if(o.blank){pool=pool.filter(x=>x);if(!pool.length)pool=[15,30,45]}
- const h=o.one?1:1+Math.random()*12|0,m=rnd(pool),vs=variants(h,m,o),cur=rnd(vs);
+ const h=o.one=='only'?1:o.one=='yes'?1+Math.random()*12|0:2+Math.random()*11|0,m=rnd(pool),vs=variants(h,m,o),cur=rnd(vs);
  q={h,m,o,vs,cur,disp:o.disp=='both'?rnd(['analog','digital']):o.disp,done:false};render()}
 function accepted(){return q.vs.filter(v=>!q.o.blank||(v.lead==q.cur.lead&&v.conn==q.cur.conn))}
 const txt=v=>q.o.blank?v.min:full(v);
@@ -103,7 +104,11 @@ function finish(ok){q.done=true;sc.t++;if(ok){sc.n++;sc.s++}else sc.s=0;
  $('fb').innerHTML=(ok?'<span class="g">✓ ¡Correcto!</span>':'<span class="r">✗ Not quite.</span>')+'<div>'+all[0]+'</div>'+(all.length>1?'<div class="mu">Also accepted: '+all.slice(1).join(' · ')+'</div>':'');
  $('nx').hidden=false;$('nx').focus();score()}
 function score(){$('score').textContent=`Score ${sc.n}/${sc.t} · streak ${sc.s}`}
-$('nx').onclick=next;$('set').addEventListener('change',next);
+$('nx').onclick=next;const P={basic:{disp:'analog',mins:'five',menos:'up',one:'no',sc:0,sp:1,sw:0,ww:1,wn:0},
+ intermediate:{disp:'analog',mins:'five',menos:'both',one:'no',sc:0,sp:1,sw:0,ww:1,wn:0},
+ advanced:{disp:'both',mins:'any',menos:'both',one:'yes',sc:1,sp:1,sw:1,ww:1,wn:1}};
+function preset(n){const p=P[n];for(const k in p){const e=$(k);if(e.type=='checkbox')e.checked=!!p[k];else e.value=p[k]}}
+$('set').addEventListener('change',e=>{const t=e.target.id;if(t=='level')preset($('level').value);else if(t!='all')$('level').value='custom';next()});
 document.addEventListener('keydown',e=>{if(e.key!='Enter')return;if(q.done){e.preventDefault();next()}else if(q.o.ans=='type')check()});
-score();next();
+preset('basic');score();next();
 </script></body></html>
