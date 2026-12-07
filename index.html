@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Qué hora es?</title>
+<style>
+:root{--bg:#faf7f2;--fg:#222;--card:#fff;--ac:#c2410c;--mu:#777;--ok:#15803d;--bad:#b91c1c;--bd:#ddd}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1917;--fg:#f5f5f4;--card:#292524;--ac:#fb923c;--mu:#a8a29e;--ok:#4ade80;--bad:#f87171;--bd:#44403c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}h1{margin:.2em 0;text-align:center}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0}
+#clk{display:flex;justify-content:center;min-height:220px;align-items:center}.dig{font:700 64px ui-monospace,monospace}
+#stem{text-align:center;font-size:22px;margin:8px 0;min-height:1em}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ac)}button.ok{background:var(--ok);color:#fff}button.bad{background:var(--bad);color:#fff}
+.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+input[type=text]{width:100%;font:inherit;font-size:20px;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}
+.acc{display:flex;gap:6px;margin:8px 0}.acc button{padding:6px 12px}
+#fb{margin-top:10px;min-height:3em}.g{color:var(--ok);font-weight:700}.r{color:var(--bad);font-weight:700}.mu{color:var(--mu);font-size:14px}
+#score{text-align:center;color:var(--mu)}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.set label{display:block;font-size:14px}.set select{width:100%;font:inherit;padding:6px;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:6px}
+fieldset{border:1px solid var(--bd);border-radius:8px;grid-column:1/-1}legend{font-size:13px;color:var(--mu)}
+fieldset label{margin:4px 0}@media(max-width:480px){.set{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>¿Qué hora es?</h1><div id="score"></div>
+<div class="card">
+<div id="clk"></div><div id="stem"></div><div id="area"></div><div id="fb"></div>
+<button class="pri" id="nx" hidden style="width:100%;margin-top:8px">Next ↵</button>
+</div>
+<details class="card" open><summary><b>Settings</b></summary><div class="set" id="set" style="margin-top:10px">
+<label style="grid-column:1/-1"><input type="checkbox" id="all"> <b>Practice all</b> — mixes every option at random (clocks, styles, menos, cuarto/media, fill-in, multiple choice/typing)</label>
+<label>Clock<select id="disp"><option value="both">Analog + digital</option><option value="analog">Analog</option><option value="digital">Digital</option></select></label>
+<label>Answer<select id="ans"><option value="mc">Multiple choice</option><option value="type">Typing</option></select></label>
+<label>Format<select id="fmt"><option value="full">Full sentence</option><option value="blank">Fill the blank (Es la una y ___)</option></select></label>
+<label>Minutes<select id="mins"><option value="quarter">:00 :15 :30 :45</option><option value="hour">On the hour only</option><option value="five">Every 5 minutes</option><option value="any" selected>Any minute</option></select></label>
+<label>After :30<select id="menos"><option value="both">Either way</option><option value="up">Count up (cinco y cuarenta)</option><option value="down">Menos (seis menos veinte)</option></select></label>
+<label><input type="checkbox" id="one"> Only “Es la una…” (1:xx)</label>
+<fieldset><legend>Style (typing accepts any checked)</legend>
+<label><input type="checkbox" id="sc"> Colloquial — son las cinco veinte</label>
+<label><input type="checkbox" id="sp" checked> Prescriptive — son las cinco y veinte</label>
+<label><input type="checkbox" id="sw"> Con — son las cinco con veinte</label></fieldset>
+<fieldset><legend>:15 and :30</legend>
+<label><input type="checkbox" id="ww" checked> cuarto / media (y cuarto, y media, menos cuarto)</label>
+<label><input type="checkbox" id="wn"> numbers (quince, treinta)</label></fieldset>
+</div></details>
+<p class="mu" style="text-align:center">Accents are optional when typing.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),rnd=a=>a[Math.random()*a.length|0];
+const H=['doce','una','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce'];
+const U=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve'],V=['','uno','dós','trés','cuatro','cinco','séis','siete','ocho','nueve'];
+const T=['diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve'],D=['','','','treinta','cuarenta','cincuenta'];
+function num(n){if(n<10)return U[n];if(n<20)return T[n-10];if(n==20)return'veinte';if(n<30)return'veinti'+V[n-20];return D[n/10|0]+(n%10?' y '+U[n%10]:'')}
+function variants(h,m,o){const v=[],add=(l,c,n)=>v.push({lead:l,conn:c,min:n});
+ if(!m){add(H[h],'','en punto');add(H[h],'','');return v}
+ const up=m<=30||o.menos!='down',down=m>30&&o.menos!='up';
+ if(up){const L=[],w=m==15?'cuarto':m==30?'media':null;
+  if(w&&o.words)L.push(['y',w]);
+  if(!w||o.nums){const n=num(m);if(o.st.c)L.push(['',n]);if(o.st.p)L.push(['y',n]);if(o.st.w)L.push(['con',n])}
+  if(!L.length)L.push(['y',w||num(m)]);L.forEach(x=>add(H[h],x[0],x[1]))}
+ if(down){const k=60-m,h2=h%12+1;if(k==15&&o.words)add(H[h2],'menos','cuarto');if(k!=15||o.nums||!o.words)add(H[h2],'menos',num(k))}
+ return v}
+const pre=l=>l=='una'?'Es la ':'Son las ',body=v=>v.lead+(v.conn?' '+v.conn:'')+(v.min?' '+v.min:'');
+const full=v=>pre(v.lead)+body(v),stem=v=>pre(v.lead)+v.lead+(v.conn?' '+v.conn:'')+' ___';
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const range=(a,b,s=1)=>{const r=[];for(let i=a;i<=b;i+=s)r.push(i);return r};
+let q,sc={n:0,t:0,s:0};
+function opts(){
+ let o={st:{c:$('sc').checked,p:$('sp').checked,w:$('sw').checked},words:$('ww').checked,nums:$('wn').checked,menos:$('menos').value,one:$('one').checked,
+  pool:{quarter:[0,15,30,45],hour:[0],five:range(0,55,5),any:range(0,59)}[$('mins').value],disp:$('disp').value,ans:$('ans').value,blank:$('fmt').value=='blank'};
+ if($('all').checked)o={st:{c:1,p:1,w:1},words:1,nums:1,menos:'both',one:Math.random()<.15,pool:Math.random()<.5?range(0,59):[0,15,30,45,5,10,20,25,35,40,50,55],disp:'both',ans:rnd(['mc','type']),blank:Math.random()<.2};
+ if(!(o.st.c||o.st.p||o.st.w))o.st.p=1;if(!(o.words||o.nums))o.nums=1;
+ return o}
+function clock(h,m){let s='<svg viewBox="-110 -110 220 220" width="220" height="220"><circle r="104" fill="var(--card)" stroke="var(--fg)" stroke-width="4"/>';
+ for(let i=0;i<60;i++){const a=i*Math.PI/30,r=i%5?96:90;s+=`<line x1="${Math.sin(a)*r}" y1="${-Math.cos(a)*r}" x2="${Math.sin(a)*100}" y2="${-Math.cos(a)*100}" stroke="var(--fg)" stroke-width="${i%5?1:2.5}"/>`}
+ for(let i=1;i<=12;i++){const a=i*Math.PI/6;s+=`<text x="${Math.sin(a)*74}" y="${-Math.cos(a)*74+6}" text-anchor="middle" font-size="18" fill="var(--fg)">${i}</text>`}
+ const hand=(deg,l,w,c)=>{const a=deg*Math.PI/180;return `<line x2="${Math.sin(a)*l}" y2="${-Math.cos(a)*l}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`};
+ return s+hand(h%12*30+m/2,50,6,'var(--fg)')+hand(m*6,78,3.5,'var(--ac)')+'<circle r="5" fill="var(--ac)"/></svg>'}
+function next(){const o=opts();let pool=o.pool;if(o.blank){pool=pool.filter(x=>x);if(!pool.length)pool=[15,30,45]}
+ const h=o.one?1:1+Math.random()*12|0,m=rnd(pool),vs=variants(h,m,o),cur=rnd(vs);
+ q={h,m,o,vs,cur,disp:o.disp=='both'?rnd(['analog','digital']):o.disp,done:false};render()}
+function accepted(){return q.vs.filter(v=>!q.o.blank||(v.lead==q.cur.lead&&v.conn==q.cur.conn))}
+const txt=v=>q.o.blank?v.min:full(v);
+function choices(){const{h,m,o,cur}=q,right=new Set(accepted().map(v=>norm(txt(v)))),out=[txt(cur)],seen=new Set([norm(txt(cur))]);
+ const pm=[...o.pool,(m+5)%60,(m+55)%60,(m+10)%60,(60-m)%60];
+ for(let t=0;t<400&&out.length<4;t++){const mm=rnd(pm);if(q.o.blank&&!mm)continue;
+  const hh=o.blank?h:(h-1+rnd([-1,0,1])+12)%12+1;if(hh==h&&mm==m)continue;
+  const c=variants(hh,mm,o),f=c.filter(v=>o.blank?(v.lead==cur.lead&&v.conn==cur.conn):v.conn==cur.conn);if(o.blank&&!f.length)continue;
+  const s=txt(rnd(f.length?f:c)),n=norm(s);if(right.has(n)||seen.has(n))continue;seen.add(n);out.push(s)}
+ return shuffle(out)}
+function render(){
+ $('clk').innerHTML=q.disp=='analog'?clock(q.h,q.m):`<div class="dig">${q.h}:${String(q.m).padStart(2,'0')}</div>`;
+ $('stem').textContent=q.o.blank?stem(q.cur):'¿Qué hora es?';$('fb').innerHTML='';$('nx').hidden=true;
+ if(q.o.ans=='mc'){$('area').innerHTML='<div class="opts"></div>';choices().forEach(s=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>pick(b,s);$('area').firstChild.append(b)})}
+ else{$('area').innerHTML='<input type="text" id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(q.o.blank?'minutes…':'Son las…')+'"><div class="acc">'+[...'áéíóú'].map(c=>`<button type="button" data-c="${c}">${c}</button>`).join('')+'<button class="pri" id="chk" style="margin-left:auto">Check</button></div>';
+  $('area').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{$('in').value+=b.dataset.c;$('in').focus()});$('chk').onclick=check;$('in').focus()}}
+function pick(b,s){if(q.done)return;const ok=s==txt(q.cur);b.classList.add(ok?'ok':'bad');
+ [...$('area').querySelectorAll('button')].forEach(x=>{if(x.textContent==txt(q.cur))x.classList.add('ok');x.disabled=true});finish(ok)}
+function check(){if(q.done)return;let t=norm($('in').value);if(!t)return;if(!q.o.blank)t=t.replace(/^(es la|son las|las|la)\s+/,'');
+ const ok=accepted().some(v=>norm(q.o.blank?v.min:body(v))==t);finish(ok);$('in').disabled=true}
+function finish(ok){q.done=true;sc.t++;if(ok){sc.n++;sc.s++}else sc.s=0;
+ const all=[...new Set(accepted().map(full))];
+ $('fb').innerHTML=(ok?'<span class="g">✓ ¡Correcto!</span>':'<span class="r">✗ Not quite.</span>')+'<div>'+all[0]+'</div>'+(all.length>1?'<div class="mu">Also accepted: '+all.slice(1).join(' · ')+'</div>':'');
+ $('nx').hidden=false;$('nx').focus();score()}
+function score(){$('score').textContent=`Score ${sc.n}/${sc.t} · streak ${sc.s}`}
+$('nx').onclick=next;$('set').addEventListener('change',next);
+document.addEventListener('keydown',e=>{if(e.key!='Enter')return;if(q.done){e.preventDefault();next()}else if(q.o.ans=='type')check()});
+score();next();
+</script></body></html>
